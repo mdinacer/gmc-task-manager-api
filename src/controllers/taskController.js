@@ -2,16 +2,33 @@ const Task = require("../models/Task");
 const AppError = require("../utils/AppError");
 const catchAsync = require("../utils/catchAsync");
 
+async function findOwnedTask(taskId, userId, action) {
+  const task = await Task.findById(taskId);
+
+  if (!task) {
+    throw new AppError("Task not found", 404);
+  }
+
+  if (!task.owner.equals(userId)) {
+    throw new AppError(
+      `You do not have permission to ${action} this task`,
+      403
+    );
+  }
+
+  return task;
+}
+
 const createTask = catchAsync(async (req, res, next) => {
   const { title, description, completed } = req.body;
 
-  if (!title || !String(title).trim()) {
+  if (typeof title !== "string" || !title.trim()) {
     return next(new AppError("Task title is required", 400));
   }
 
   const task = await Task.create({
     title,
-    description,
+    description: typeof description === "string" ? description : "",
     completed: Boolean(completed),
     owner: req.user._id,
   });
@@ -32,18 +49,8 @@ const getTasks = catchAsync(async (req, res) => {
   });
 });
 
-const getTaskById = catchAsync(async (req, res, next) => {
-  const task = await Task.findById(req.params.id);
-
-  if (!task) {
-    return next(new AppError("Task not found", 404));
-  }
-
-  if (!task.owner.equals(req.user._id)) {
-    return next(
-      new AppError("You do not have permission to access this task", 403)
-    );
-  }
+const getTaskById = catchAsync(async (req, res) => {
+  const task = await findOwnedTask(req.params.id, req.user._id, "access");
 
   return res.status(200).json({
     status: "success",
@@ -51,19 +58,8 @@ const getTaskById = catchAsync(async (req, res, next) => {
   });
 });
 
-const deleteTask = catchAsync(async (req, res, next) => {
-  const task = await Task.findById(req.params.id);
-
-  if (!task) {
-    return next(new AppError("Task not found", 404));
-  }
-
-  if (!task.owner.equals(req.user._id)) {
-    return next(
-      new AppError("You do not have permission to delete this task", 403)
-    );
-  }
-
+const deleteTask = catchAsync(async (req, res) => {
+  const task = await findOwnedTask(req.params.id, req.user._id, "delete");
   await task.deleteOne();
 
   return res.status(200).json({

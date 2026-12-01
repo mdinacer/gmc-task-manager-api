@@ -9,11 +9,17 @@ function signToken(userId) {
   });
 }
 
-function cookieOptions() {
+function baseCookieOptions() {
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
+  };
+}
+
+function cookieOptions() {
+  return {
+    ...baseCookieOptions(),
     maxAge: 7 * 24 * 60 * 60 * 1000,
   };
 }
@@ -92,11 +98,7 @@ const login = catchAsync(async (req, res, next) => {
 });
 
 function logout(req, res) {
-  res.clearCookie("token", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-  });
+  res.clearCookie("token", baseCookieOptions());
 
   return res.status(200).json({
     status: "success",
